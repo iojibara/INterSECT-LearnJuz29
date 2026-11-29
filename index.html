@@ -55,6 +55,23 @@ header{background:var(--sur);border-bottom:2px solid var(--gold);padding:1rem 1.
 @media(max-width:640px){
   .juz-progress-bar{top:auto;position:relative;}
 }
+/* ── REPEAT COUNT + PAUSE CONTROLS ── */
+.rep-ctl{display:inline-flex;align-items:center;gap:.25rem;background:var(--sur2);border:1px solid var(--brd2);border-radius:20px;padding:.12rem .35rem;font-size:.74rem;color:var(--muted);white-space:nowrap;}
+.rep-ctl .rep-lbl{margin:0 .1rem 0 .25rem;}
+.rep-ctl button{width:1.5rem;height:1.5rem;border-radius:50%;border:1px solid var(--brd2);background:var(--sur3);color:var(--text);font-size:.9rem;line-height:1;cursor:pointer;padding:0;}
+.rep-ctl button:hover:not(:disabled){border-color:var(--gold);color:var(--gold);}
+.rep-ctl button:disabled{opacity:.35;cursor:default;}
+.rep-ctl .rep-val{min-width:2rem;text-align:center;color:var(--gold2);font-weight:700;}
+.pa-group{display:inline-flex;align-items:center;gap:.4rem;margin-left:auto;flex-wrap:wrap;}
+.pa-group .playall-btn{margin-left:0;}
+.pause-btn{padding:.35rem .9rem;border-radius:20px;border:1px solid var(--gold);background:var(--sur2);color:var(--gold2);font-size:.78rem;cursor:pointer;font-family:'Georgia',serif;display:none;}
+.pause-btn.show{display:inline-block;}
+.pause-btn:hover{background:var(--gold);color:#0d1a10;}
+.pause-btn.on{background:var(--gold);color:#0d1a10;font-weight:700;}
+.btn-juzpause{background:var(--gold);color:#0d1a10;border:none;padding:.4rem 1rem;border-radius:20px;font-size:.82rem;font-weight:700;cursor:pointer;font-family:'Georgia',serif;display:none;}
+.btn-juzpause.show{display:inline-block;}
+.btn-juzpause:hover{background:var(--gold2);}
+
 
 /* ── SURAH NAVIGATION ── */
 #snav{background:var(--sur2);border-bottom:1px solid var(--brd);padding:.6rem 1.5rem;overflow-x:auto;white-space:nowrap;display:flex;gap:.4rem;}
@@ -342,7 +359,14 @@ main{max-width:1100px;margin:0 auto;padding:1.5rem 1.25rem 5rem;}
     <span class="badge">📴 Page works offline</span>
     <span class="badge">🕌 All 11 Surahs · 431 Ayahs</span>
   </div>
+  <span class="rep-ctl" title="How many times each surah is recited before moving to the next">
+    <span class="rep-lbl">🔁 Each surah</span>
+    <button type="button" class="rep-dec" onclick="adjRepeat('juz',-1)" aria-label="Decrease repeat count">−</button>
+    <span class="rep-val rep-juz-val">×1</span>
+    <button type="button" class="rep-inc" onclick="adjRepeat('juz',1)" aria-label="Increase repeat count">+</button>
+  </span>
   <button class="btn-juzplay" id="btnJuzPlay" onclick="toggleJuzPlayAll()">▶️ Play All Juz 29</button>
+  <button class="btn-juzpause" id="btnJuzPause" onclick="toggleJuzPause()">⏸ Pause</button>
   <button class="btn-tj" onclick="openTJ()">📖 Tajweed Guide</button>
 </header>
 <div class="ios-install-banner" id="iosInstallBanner">
@@ -354,6 +378,12 @@ main{max-width:1100px;margin:0 auto;padding:1.5rem 1.25rem 5rem;}
   <span class="juz-progress-text" id="juzProgressText">—</span>
   <div class="juz-progress-track"><div class="juz-progress-fill" id="juzProgressFill"></div></div>
   <span class="juz-progress-pct" id="juzProgressPct">0%</span>
+  <span class="rep-ctl" title="Times each surah is recited (changes apply live)">
+    <span class="rep-lbl">🔁</span>
+    <button type="button" class="rep-dec" onclick="adjRepeat('juz',-1)" aria-label="Decrease repeat count">−</button>
+    <span class="rep-val rep-juz-val">×1</span>
+    <button type="button" class="rep-inc" onclick="adjRepeat('juz',1)" aria-label="Increase repeat count">+</button>
+  </span>
   <button class="juz-progress-pause" id="juzPauseBtn" onclick="toggleJuzPause()">⏸ Pause</button>
   <button class="juz-progress-stop" onclick="stopJuzPlayAll()">⏹ Stop</button>
 </div>
@@ -576,7 +606,16 @@ function buildSurahPanel(id){
       <div class="lmode">
         <label>Learning Mode:</label>
         ${['understand','know','recite','memorize'].map(m=>`<button class="lmbtn${m==='understand'?' on':''}" onclick="setLM(${id},'${m}')">${{understand:'🧠 Understand',know:'🔑 Key Words',recite:'🎵 Recite',memorize:'💡 Memorize'}[m]}</button>`).join('')}
-        <button class="playall-btn" id="playall-${id}" onclick="togglePlayAll(${id})">▶️ Play All</button>
+        <span class="pa-group">
+          <span class="rep-ctl" title="How many times this surah is recited in Play All">
+            <span class="rep-lbl">🔁 Repeat</span>
+            <button type="button" class="rep-dec" onclick="adjRepeat('surah',-1)" aria-label="Decrease repeat count">−</button>
+            <span class="rep-val rep-surah-val">×1</span>
+            <button type="button" class="rep-inc" onclick="adjRepeat('surah',1)" aria-label="Increase repeat count">+</button>
+          </span>
+          <button class="pause-btn" id="playpause-${id}" onclick="togglePlayAllPause(${id})">⏸ Pause</button>
+          <button class="playall-btn" id="playall-${id}" onclick="togglePlayAll(${id})">▶️ Play All</button>
+        </span>
       </div>
       <div class="acards" id="ac-${id}">${buildAyahCards(s)}</div>
     </div>
@@ -584,6 +623,7 @@ function buildSurahPanel(id){
     <div class="tfpanel" id="tfp-${id}">${buildTafsir(s)}</div>
   `;
   main.appendChild(div);
+  refreshRepeatUI();
 }
 
 function buildOverview(s){
@@ -1495,7 +1535,43 @@ function setLM(id,mode){
 }
 
 // ─── PLAY ALL (sequential recitation with auto-scroll) ──────────
-let playAllState=null; // {sId, index, cancelled, bismillahDone}
+let playAllState=null; // {sId, index, cancelled, bismillahDone, paused, round}
+// Repeat counts (persisted per-browser; storage can be blocked, so always try/catch).
+const REPEAT_MAX=99;
+let surahRepeat=1; // times a single surah is recited by its own Play All
+let juzRepeat=1;   // times EACH surah is recited during Play All Juz
+(function loadRepeatPrefs(){
+  try{
+    const a=parseInt(localStorage.getItem('juz_repeat_surah'),10);
+    const b=parseInt(localStorage.getItem('juz_repeat_juz'),10);
+    if(a>=1&&a<=REPEAT_MAX)surahRepeat=a;
+    if(b>=1&&b<=REPEAT_MAX)juzRepeat=b;
+  }catch(e){}
+})();
+function refreshRepeatUI(){
+  document.querySelectorAll('.rep-surah-val').forEach(el=>{el.textContent='\u00d7'+surahRepeat;});
+  document.querySelectorAll('.rep-juz-val').forEach(el=>{el.textContent='\u00d7'+juzRepeat;});
+  document.querySelectorAll('.rep-ctl').forEach(ctl=>{
+    const isJuz=!!ctl.querySelector('.rep-juz-val');
+    const v=isJuz?juzRepeat:surahRepeat;
+    const dec=ctl.querySelector('.rep-dec'),inc=ctl.querySelector('.rep-inc');
+    if(dec)dec.disabled=v<=1;
+    if(inc)inc.disabled=v>=REPEAT_MAX;
+  });
+}
+function adjRepeat(which,delta){
+  if(which==='juz')juzRepeat=Math.min(REPEAT_MAX,Math.max(1,juzRepeat+delta));
+  else surahRepeat=Math.min(REPEAT_MAX,Math.max(1,surahRepeat+delta));
+  try{localStorage.setItem(which==='juz'?'juz_repeat_juz':'juz_repeat_surah',String(which==='juz'?juzRepeat:surahRepeat));}catch(e){}
+  refreshRepeatUI();
+  // Changes apply live: the current surah's round counter is compared against
+  // the new value when it finishes, so no restart is needed.
+  if(which==='juz'&&juzPlayState&&!juzPlayState.cancelled){
+    const cur=JUZ_FLAT_LIST[juzPlayState.index];
+    if(cur){const s=SURAHS.find(x=>x.id===cur.sId);const a=s.ayahs.find(x=>x.n===cur.n);updateJuzProgressUI(juzPlayState.index,s,a);}
+  }
+  if(which==='surah'&&playAllState&&!playAllState.cancelled)setMsg(`🔁 Repeat set to ×${surahRepeat}`);
+}
 let curBismEl=null;
 let juzPlayState=null; // {index, cancelled} -- index into JUZ_FLAT_LIST, spans all 38 surahs
 let juzCurAudio=null, juzCurCard=null, juzCurBismEl=null, juzWakeLock=null;
@@ -1515,9 +1591,32 @@ function togglePlayAll(sId){
   }
   const s=SURAHS.find(x=>x.id===sId);
   if(!s||!s.ayahs.length)return;
-  playAllState={sId,index:0,cancelled:false};
+  playAllState={sId,index:0,cancelled:false,paused:false,round:1};
   updatePlayAllBtn(sId,true);
   playAllStep(s);
+}
+
+// Per-surah pause: same Audio object is paused/resumed in place, so
+// resuming continues mid-ayah. Separate from Stop, which resets.
+function togglePlayAllPause(sId){
+  if(!playAllState||playAllState.cancelled||playAllState.sId!==sId)return;
+  if(playAllState.paused){
+    playAllState.paused=false;
+    updatePlayAllPauseBtn(sId,false);
+    if(curAudio){curAudio.play().catch(()=>{setMsg('⚠ Audio requires internet · check connection');stopPlayAll();});}
+    setMsg('▶ Resumed');
+  }else{
+    playAllState.paused=true;
+    if(curAudio)curAudio.pause();
+    updatePlayAllPauseBtn(sId,true);
+    setMsg('⏸ Paused');
+  }
+}
+function updatePlayAllPauseBtn(sId,paused){
+  const b=document.getElementById('playpause-'+sId);
+  if(!b)return;
+  b.classList.toggle('on',paused);
+  b.textContent=paused?'▶ Resume':'⏸ Pause';
 }
 
 function stopPlayAll(){
@@ -1537,6 +1636,8 @@ function updatePlayAllBtn(sId,playing){
   if(!btn)return;
   btn.classList.toggle('on',playing);
   btn.textContent=playing?'⏹ Stop':'▶️ Play All';
+  const pb=document.getElementById('playpause-'+sId);
+  if(pb){pb.classList.toggle('show',playing);if(!playing){pb.classList.remove('on');pb.textContent='⏸ Pause';}}
 }
 
 // ─── JUZ-WIDE CONTINUOUS PLAYBACK (all 38 surahs, 571 ayahs) ─────
@@ -1571,13 +1672,14 @@ function toggleJuzPlayAll(){
   }
   stopPlayAll(); // stop any per-surah playback first, so only one player is ever active
   stopJuzPlayAll();
-  juzPlayState={index:0,cancelled:false,paused:false};
+  juzPlayState={index:0,cancelled:false,paused:false,round:1};
   requestJuzWakeLock();
   const iosBanner=document.getElementById('iosInstallBanner');
   if(iosBanner)iosBanner.classList.remove('show'); // avoid competing with the progress bar for the same sticky slot
   const btn=document.getElementById('btnJuzPlay');
   if(btn){btn.classList.add('on');btn.textContent='⏹ Stop Playing All';}
   document.getElementById('juzProgressBar').classList.add('on');
+  const hp=document.getElementById('btnJuzPause');if(hp)hp.classList.add('show');
   updateJuzPauseBtn(false);
   juzPlayStep();
 }
@@ -1615,10 +1717,14 @@ function resumeJuzPlay(){
   // checks juzPlayState.paused itself before deciding whether to auto-play.
 }
 function updateJuzPauseBtn(paused){
-  const btn=document.getElementById('juzPauseBtn');
-  if(!btn)return;
-  btn.classList.toggle('on',paused);
-  btn.textContent=paused?'▶ Resume':'⏸ Pause';
+  // Two buttons drive the same state: the one in the progress bar and the one
+  // in the (always-visible, sticky) header.
+  ['juzPauseBtn','btnJuzPause'].forEach(id=>{
+    const btn=document.getElementById(id);
+    if(!btn)return;
+    btn.classList.toggle('on',paused);
+    btn.textContent=paused?'▶ Resume':'⏸ Pause';
+  });
 }
 
 function stopJuzPlayAll(){
@@ -1640,26 +1746,57 @@ function stopJuzPlayAll(){
   if(btn){btn.classList.remove('on');btn.textContent='▶️ Play All Juz 29';}
   updateJuzPauseBtn(false);
   document.getElementById('juzProgressBar').classList.remove('on');
+  const hp=document.getElementById('btnJuzPause');if(hp)hp.classList.remove('show');
   if(wasActive)setMsg('Playback stopped');
 }
 
 function updateJuzProgressUI(flatIndex,s,a){
   const total=JUZ_FLAT_LIST.length;
-  const pct=Math.round(((flatIndex+1)/total)*100);
+  const round=(juzPlayState&&juzPlayState.round)||1;
+  // Weighted progress: with N rounds per surah the bar still moves
+  // monotonically (each round fills 1/N of that surah's share).
+  const before=JUZ_FLAT_LIST.findIndex(x=>x.sId===s.id);
+  const pos=a.n>0?(s.ayahs.findIndex(x=>x.n===a.n)+1):1;
+  const frac=((round-1)*s.ayahs.length+pos)/(juzRepeat*s.ayahs.length);
+  const pct=Math.min(100,Math.round(((before+s.ayahs.length*Math.min(1,frac))/total)*100));
   const surahPos=SURAHS.findIndex(x=>x.id===s.id)+1;
+  const roundTxt=juzRepeat>1?` · Round ${round}/${juzRepeat}`:'';
   const textEl=document.getElementById('juzProgressText');
   const fillEl=document.getElementById('juzProgressFill');
   const pctEl=document.getElementById('juzProgressPct');
-  if(textEl)textEl.textContent=`${s.name} · Ayah ${a.n}/${s.ayahs.length} · Surah ${surahPos}/38 · Overall ${flatIndex+1}/${total}`;
+  if(textEl)textEl.textContent=`${s.name} · Ayah ${a.n}/${s.ayahs.length}${roundTxt} · Surah ${surahPos}/38 · Overall ${flatIndex+1}/${total}`;
   if(fillEl)fillEl.style.width=pct+'%';
   if(pctEl)pctEl.textContent=pct+'%';
+}
+
+// Moves to the next ayah, or -- at the end of a surah -- back to its first
+// ayah (with a fresh Bismillah) until the repeat count is reached.
+// skipRepeat=true is used by the lock-screen "next" control, which should
+// always move forward rather than loop.
+function juzAdvance(skipRepeat){
+  if(!juzPlayState||juzPlayState.cancelled)return;
+  const cur=JUZ_FLAT_LIST[juzPlayState.index];
+  const next=JUZ_FLAT_LIST[juzPlayState.index+1];
+  const endOfSurah=!next||next.sId!==cur.sId;
+  if(endOfSurah){
+    if(!skipRepeat&&(juzPlayState.round||1)<juzRepeat){
+      juzPlayState.round=(juzPlayState.round||1)+1;
+      juzPlayState.index=JUZ_FLAT_LIST.findIndex(x=>x.sId===cur.sId);
+      juzPlayState.bismillahDoneFor=null; // each recitation starts with its Bismillah
+      juzPlayStep();
+      return;
+    }
+    juzPlayState.round=1;
+  }
+  juzPlayState.index++;
+  juzPlayStep();
 }
 
 function juzPlayStep(){
   if(!juzPlayState||juzPlayState.cancelled)return;
   if(juzPlayState.index>=JUZ_FLAT_LIST.length){
     stopJuzPlayAll();
-    setMsg('✓ Finished reciting all of Juz 29 (pilot)');
+    setMsg('✓ Finished reciting all of Juz 29');
     return;
   }
   const {sId,n}=JUZ_FLAT_LIST[juzPlayState.index];
@@ -1694,8 +1831,7 @@ function juzPlayStep(){
         if(juzCurAudio)juzCurAudio.onended=null;
         if(juzCurCard)juzCurCard.classList.remove('playing');
         if(juzCurBismEl){juzCurBismEl.classList.remove('playing');juzCurBismEl=null;}
-        juzPlayState.index++;
-        juzPlayStep();
+        juzAdvance(true);
       });
     }
 
@@ -1703,12 +1839,13 @@ function juzPlayStep(){
       if(juzCurCard)juzCurCard.classList.remove('playing');
       juzCurAudio=null;juzCurCard=null;
       if(!juzPlayState||juzPlayState.cancelled)return;
-      juzPlayState.index++;
-      juzPlayStep();
+      juzAdvance(false);
     };
 
     if(juzPlayState.paused)return; // audio is loaded and ready; Resume will start it
-    juzCurAudio.play().catch(()=>{
+    juzCurAudio.play().catch(e=>{
+      if(juzPlayState&&juzPlayState.paused)return; // pause() interrupts a pending play(); not an error
+      if(e&&e.name==='AbortError')return;
       setMsg('⚠ Audio requires internet · check connection');
       stopJuzPlayAll();
     });
@@ -1721,6 +1858,7 @@ function juzPlayStep(){
   const playThisStep=()=>{
     if(needsBismillah){
       juzPlayState.bismillahDoneFor=sId;
+      updateJuzProgressUI(juzPlayState.index,s,a); // show where we are during the Bismillah too
       playJuzBismillah(s,startPlayback);
     }else{
       startPlayback();
@@ -1771,7 +1909,9 @@ function playJuzBismillah(s,callback){
     callback();
   };
   if(juzPlayState.paused)return; // audio is loaded and ready; Resume will start it
-  juzCurAudio.play().catch(()=>{
+  juzCurAudio.play().catch(e=>{
+    if(juzPlayState&&juzPlayState.paused)return;
+    if(e&&e.name==='AbortError')return;
     setMsg('⚠ Audio requires internet · check connection');
     stopJuzPlayAll();
   });
@@ -1781,9 +1921,18 @@ function playJuzBismillah(s,callback){
 function playAllStep(s){
   if(!playAllState||playAllState.cancelled||playAllState.sId!==s.id)return;
   if(playAllState.index>=s.ayahs.length){
+    if(playAllState.round<surahRepeat){
+      // Recite the whole surah again -- each recitation starts with its Bismillah
+      // (except Al-Fatihah, whose ayah 1 is the Bismillah).
+      playAllState.round++;
+      playAllState.index=0;
+      playAllState.bismillahDone=false;
+      playAllStep(s);
+      return;
+    }
     updatePlayAllBtn(s.id,false);
     playAllState=null;
-    setMsg(`✓ Finished playing ${s.name}`);
+    setMsg(surahRepeat>1?`✓ Finished playing ${s.name} ×${surahRepeat}`:`✓ Finished playing ${s.name}`);
     return;
   }
   // Every surah except Al-Fatihah must be preceded by the Bismillah
@@ -1805,12 +1954,7 @@ function playAllStep(s){
   if(playBtn){playBtn.classList.add('on');playBtn.textContent='❚❚ Playing';}
   curCard=card;
   curAudio=new Audio(url);
-  curAudio.play().then(()=>{
-    setMsg(`▶ Playing All — ${s.name}, Ayah ${a.n} of ${s.ayahs.length}`);
-  }).catch(()=>{
-    setMsg('⚠ Audio requires internet · check connection');
-    stopPlayAll();
-  });
+  const roundTxt=surahRepeat>1?` · Round ${playAllState.round}/${surahRepeat}`:'';
   curAudio.onended=()=>{
     if(card){card.classList.remove('playing');if(playBtn){playBtn.classList.remove('on');playBtn.textContent='▶ Play';}}
     curAudio=null;curCard=null;
@@ -1818,6 +1962,15 @@ function playAllStep(s){
     playAllState.index++;
     playAllStep(s);
   };
+  if(playAllState.paused)return; // audio is loaded; Resume will start it
+  curAudio.play().then(()=>{
+    setMsg(`▶ Playing All — ${s.name}, Ayah ${a.n} of ${s.ayahs.length}${roundTxt}`);
+  }).catch(e=>{
+    if(playAllState&&playAllState.paused)return; // pause() interrupts a pending play(); not an error
+    if(e&&e.name==='AbortError')return;
+    setMsg('⚠ Audio requires internet · check connection');
+    stopPlayAll();
+  });
 }
 
 // Plays the shared Bismillah audio clip -- everyayah.com's file for
@@ -1833,17 +1986,20 @@ function playBismillah(sId,callback){
   }
   curBismEl=bismEl;
   curAudio=new Audio('https://everyayah.com/data/Ibrahim_Akhdar_32kbps/001001.mp3');
-  curAudio.play().then(()=>{
-    setMsg('▶ Playing Bismillah…');
-  }).catch(()=>{
-    setMsg('⚠ Audio requires internet · check connection');
-    stopPlayAll();
-  });
   curAudio.onended=()=>{
     if(curBismEl){curBismEl.classList.remove('playing');curBismEl=null;}
     curAudio=null;
     callback();
   };
+  if(playAllState&&playAllState.paused)return; // loaded; Resume will start it
+  curAudio.play().then(()=>{
+    setMsg('▶ Playing Bismillah…');
+  }).catch(e=>{
+    if(playAllState&&playAllState.paused)return;
+    if(e&&e.name==='AbortError')return;
+    setMsg('⚠ Audio requires internet · check connection');
+    stopPlayAll();
+  });
 }
 
 // ─── AUDIO ─────────────────────────────────────────────────────
@@ -1937,9 +2093,19 @@ function playEg(s,a){
 }
 
 function setMsg(m){document.getElementById('smsg').textContent=m;}
+// Spacebar pauses/resumes whichever Play All is active (ignored while typing
+// or when a button/link has focus, so it never hijacks normal controls).
+document.addEventListener('keydown',e=>{
+  if(e.code!=='Space'&&e.key!==' ')return;
+  const t=e.target,tag=t&&t.tagName;
+  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||tag==='BUTTON'||tag==='A'||(t&&t.isContentEditable))return;
+  if(juzPlayState&&!juzPlayState.cancelled){e.preventDefault();toggleJuzPause();}
+  else if(playAllState&&!playAllState.cancelled){e.preventDefault();togglePlayAllPause(playAllState.sId);}
+});
 
 // Start
 init();
+refreshRepeatUI();
 </script>
 
 </body>
